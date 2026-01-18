@@ -1,0 +1,479 @@
+# 市場分析ツール ワークフロー定義
+# Agent Builder または独自ワークフローエンジン用
+
+# =============================================================================
+# ワークフロー1: 企業分析（Company Analysis）
+# =============================================================================
+company_analysis:
+  name: 企業分析ワークフロー
+  description: 特定企業の包括的な分析を実行
+  trigger:
+    type: user_request
+    keywords: ["企業分析", "会社調査", "企業について教えて"]
+
+  input:
+    required:
+      - company_name: string
+    optional:
+      - analysis_depth: enum[basic, standard, comprehensive]
+      - focus_areas: array[string]
+
+  steps:
+    - id: data_collection
+      name: データ収集
+      parallel: true
+      actions:
+        - tool: search_company_info
+          params:
+            company_name: "{{input.company_name}}"
+            data_type: "all"
+        - tool: get_financial_statements
+          params:
+            company_name: "{{input.company_name}}"
+            periods: 5
+        - tool: get_news_articles
+          params:
+            query: "{{input.company_name}}"
+            limit: 30
+      output: raw_data
+
+    - id: competitor_identification
+      name: 競合特定
+      depends_on: [data_collection]
+      actions:
+        - tool: find_competitors
+          params:
+            company_name: "{{input.company_name}}"
+            competition_type: "direct"
+            limit: 5
+      output: competitors
+
+    - id: financial_analysis
+      name: 財務分析
+      depends_on: [data_collection]
+      agent: company_analyst
+      prompt: |
+        以下の財務データを分析し、企業の財務健全性と成長性を評価してください。
+
+        【データ】
+        {{steps.data_collection.output.financials}}
+
+        【分析項目】
+        1. 収益性分析（売上高、利益率の推移）
+        2. 効率性分析（資産回転率など）
+        3. 安全性分析（負債比率、流動性）
+        4. 成長性分析（売上・利益成長率）
+        5. キャッシュフロー分析
+      output: financial_report
+
+    - id: business_analysis
+      name: 事業構造分析
+      depends_on: [data_collection]
+      agent: company_analyst
+      prompt: |
+        以下の企業情報から、事業構造とビジネスモデルを分析してください。
+
+        【データ】
+        {{steps.data_collection.output.basic_info}}
+
+        【分析項目】
+        1. 事業セグメント構成
+        2. 収益モデル
+        3. 主要顧客と取引構造
+        4. バリューチェーン上のポジション
+      output: business_report
+
+    - id: swot_generation
+      name: SWOT分析生成
+      depends_on: [financial_analysis, business_analysis, competitor_identification]
+      actions:
+        - tool: generate_swot
+          params:
+            company_name: "{{input.company_name}}"
+            context:
+              company_data: "{{steps.financial_analysis.output}}"
+              competitor_data: "{{steps.competitor_identification.output}}"
+      output: swot_analysis
+
+    - id: report_generation
+      name: 最終レポート生成
+      depends_on: [financial_analysis, business_analysis, swot_generation]
+      agent: report_generator
+      prompt: |
+        以下の分析結果を統合し、{{input.company_name}}の包括的な企業分析レポートを作成してください。
+
+        【財務分析結果】
+        {{steps.financial_analysis.output}}
+
+        【事業分析結果】
+        {{steps.business_analysis.output}}
+
+        【SWOT分析】
+        {{steps.swot_generation.output}}
+
+        【競合情報】
+        {{steps.competitor_identification.output}}
+      output: final_report
+
+  output:
+    format: markdown
+    sections:
+      - executive_summary
+      - company_overview
+      - financial_analysis
+      - business_analysis
+      - swot_analysis
+      - competitive_position
+      - conclusion
+
+
+# =============================================================================
+# ワークフロー2: 業界分析（Industry Analysis）
+# =============================================================================
+industry_analysis:
+  name: 業界分析ワークフロー
+  description: 特定業界の市場構造と動向を分析
+  trigger:
+    type: user_request
+    keywords: ["業界分析", "市場調査", "市場規模"]
+
+  input:
+    required:
+      - industry: string
+    optional:
+      - region: enum[japan, global, asia_pacific]
+      - forecast_years: integer
+
+  steps:
+    - id: market_data_collection
+      name: 市場データ収集
+      parallel: true
+      actions:
+        - tool: get_market_data
+          params:
+            industry: "{{input.industry}}"
+            region: "{{input.region | default: 'japan'}}"
+            metrics: ["market_size", "growth_rate", "market_share", "forecast"]
+        - tool: get_news_articles
+          params:
+            query: "{{input.industry}} 市場動向"
+            news_type: ["news_article", "analyst_report"]
+            limit: 50
+        - tool: web_search
+          params:
+            query: "{{input.industry}} 業界 トレンド 2024 2025"
+            search_type: "business"
+      output: raw_market_data
+
+    - id: player_analysis
+      name: 主要プレイヤー分析
+      depends_on: [market_data_collection]
+      actions:
+        - tool: web_search
+          params:
+            query: "{{input.industry}} 大手企業 市場シェア ランキング"
+      output: players_data
+
+    - id: trend_analysis
+      name: トレンド分析
+      depends_on: [market_data_collection]
+      actions:
+        - tool: analyze_trends
+          params:
+            topic: "{{input.industry}}"
+            trend_type: ["technology", "consumer", "regulatory", "competitive"]
+            time_horizon: "medium_term"
+      output: trends
+
+    - id: five_forces_analysis
+      name: Five Forces分析
+      depends_on: [market_data_collection, player_analysis]
+      agent: industry_analyst
+      prompt: |
+        以下のデータを基に、{{input.industry}}業界のPorter's Five Forces分析を実施してください。
+
+        【市場データ】
+        {{steps.market_data_collection.output}}
+
+        【主要プレイヤー情報】
+        {{steps.player_analysis.output}}
+
+        各要素について、強度（高/中/低）と根拠を明記してください。
+      output: five_forces
+
+    - id: pest_analysis
+      name: PEST分析
+      depends_on: [market_data_collection, trend_analysis]
+      agent: industry_analyst
+      prompt: |
+        以下のデータを基に、{{input.industry}}業界のPEST分析を実施してください。
+
+        【トレンドデータ】
+        {{steps.trend_analysis.output}}
+
+        【ニュース・市場情報】
+        {{steps.market_data_collection.output.news}}
+
+        P（政治）、E（経済）、S（社会）、T（技術）の各観点から分析してください。
+      output: pest
+
+    - id: forecast_generation
+      name: 市場予測
+      depends_on: [five_forces_analysis, pest_analysis, trend_analysis]
+      agent: industry_analyst
+      prompt: |
+        以下の分析結果を基に、{{input.industry}}市場の今後{{input.forecast_years | default: 5}}年の予測を作成してください。
+
+        【Five Forces分析】
+        {{steps.five_forces_analysis.output}}
+
+        【PEST分析】
+        {{steps.pest_analysis.output}}
+
+        【トレンド】
+        {{steps.trend_analysis.output}}
+
+        シナリオ別（楽観/基準/悲観）で予測を提示してください。
+      output: forecast
+
+    - id: report_generation
+      name: 最終レポート生成
+      depends_on: [five_forces_analysis, pest_analysis, forecast_generation]
+      agent: report_generator
+      prompt: |
+        {{input.industry}}業界の包括的な分析レポートを作成してください。
+
+        【含める内容】
+        - 市場概要：{{steps.market_data_collection.output}}
+        - 主要プレイヤー：{{steps.player_analysis.output}}
+        - Five Forces：{{steps.five_forces_analysis.output}}
+        - PEST：{{steps.pest_analysis.output}}
+        - トレンド：{{steps.trend_analysis.output}}
+        - 将来予測：{{steps.forecast_generation.output}}
+      output: final_report
+
+  output:
+    format: markdown
+    sections:
+      - executive_summary
+      - market_overview
+      - industry_structure
+      - key_players
+      - trends
+      - forecast
+      - strategic_implications
+
+
+# =============================================================================
+# ワークフロー3: 競合分析（Competitive Analysis）
+# =============================================================================
+competitive_analysis:
+  name: 競合分析ワークフロー
+  description: 企業の競合環境を詳細に分析
+  trigger:
+    type: user_request
+    keywords: ["競合分析", "競合調査", "ライバル分析"]
+
+  input:
+    required:
+      - target_company: string
+    optional:
+      - competitors: array[string]
+      - analysis_dimensions: array[string]
+
+  steps:
+    - id: target_company_data
+      name: 対象企業データ収集
+      actions:
+        - tool: search_company_info
+          params:
+            company_name: "{{input.target_company}}"
+            data_type: "all"
+      output: target_data
+
+    - id: competitor_identification
+      name: 競合特定
+      depends_on: [target_company_data]
+      condition: "{{input.competitors}} is empty"
+      actions:
+        - tool: find_competitors
+          params:
+            company_name: "{{input.target_company}}"
+            competition_type: "all"
+            limit: 10
+      output: competitor_list
+
+    - id: competitor_data_collection
+      name: 競合データ収集
+      depends_on: [competitor_identification]
+      parallel: true
+      for_each: "{{steps.competitor_identification.output.competitors}}"
+      actions:
+        - tool: search_company_info
+          params:
+            company_name: "{{item}}"
+            data_type: "all"
+      output: competitor_data
+
+    - id: comparison_analysis
+      name: 比較分析
+      depends_on: [target_company_data, competitor_data_collection]
+      actions:
+        - tool: compare_companies
+          params:
+            companies: ["{{input.target_company}}", "{{steps.competitor_identification.output.competitors}}"]
+            comparison_metrics: ["revenue", "profit_margin", "growth_rate", "market_share"]
+            output_format: "both"
+      output: comparison
+
+    - id: positioning_analysis
+      name: ポジショニング分析
+      depends_on: [comparison_analysis]
+      agent: competitive_analyst
+      prompt: |
+        以下のデータを基に、{{input.target_company}}と競合企業の市場ポジショニングを分析してください。
+
+        【対象企業データ】
+        {{steps.target_company_data.output}}
+
+        【競合企業データ】
+        {{steps.competitor_data_collection.output}}
+
+        【比較データ】
+        {{steps.comparison_analysis.output}}
+
+        ポジショニングマップの軸と各社の位置を明確にしてください。
+      output: positioning
+
+    - id: swot_analysis
+      name: SWOT分析
+      depends_on: [comparison_analysis, positioning_analysis]
+      actions:
+        - tool: generate_swot
+          params:
+            company_name: "{{input.target_company}}"
+            context:
+              company_data: "{{steps.target_company_data.output}}"
+              competitor_data: "{{steps.competitor_data_collection.output}}"
+            output_detail: "detailed"
+      output: swot
+
+    - id: strategic_implications
+      name: 戦略的示唆
+      depends_on: [positioning_analysis, swot_analysis]
+      agent: competitive_analyst
+      prompt: |
+        以下の分析結果を基に、{{input.target_company}}への戦略的示唆を提示してください。
+
+        【ポジショニング分析】
+        {{steps.positioning_analysis.output}}
+
+        【SWOT分析】
+        {{steps.swot_analysis.output}}
+
+        【含める内容】
+        1. 競争優位性の維持・強化策
+        2. 弱みの克服方法
+        3. 機会の活用方法
+        4. 脅威への対応策
+        5. 注視すべき競合動向
+      output: strategy
+
+    - id: report_generation
+      name: 最終レポート生成
+      depends_on: [comparison_analysis, positioning_analysis, swot_analysis, strategic_implications]
+      agent: report_generator
+      prompt: |
+        {{input.target_company}}の競合分析レポートを作成してください。
+
+        【比較分析】{{steps.comparison_analysis.output}}
+        【ポジショニング】{{steps.positioning_analysis.output}}
+        【SWOT】{{steps.swot_analysis.output}}
+        【戦略的示唆】{{steps.strategic_implications.output}}
+      output: final_report
+
+  output:
+    format: markdown
+    sections:
+      - executive_summary
+      - competitor_overview
+      - comparison_matrix
+      - positioning_map
+      - swot_analysis
+      - strategic_recommendations
+
+
+# =============================================================================
+# ワークフロー4: クイック調査（Quick Research）
+# =============================================================================
+quick_research:
+  name: クイック調査ワークフロー
+  description: 簡易的な企業・業界情報の取得
+  trigger:
+    type: user_request
+    keywords: ["教えて", "調べて", "概要"]
+
+  input:
+    required:
+      - query: string
+    optional:
+      - type: enum[company, industry, general]
+
+  steps:
+    - id: quick_search
+      name: 情報検索
+      parallel: true
+      actions:
+        - tool: web_search
+          params:
+            query: "{{input.query}}"
+            num_results: 10
+        - tool: get_news_articles
+          params:
+            query: "{{input.query}}"
+            limit: 10
+      output: search_results
+
+    - id: summarization
+      name: 要約生成
+      depends_on: [quick_search]
+      agent: report_generator
+      prompt: |
+        以下の検索結果を基に、「{{input.query}}」についての簡潔な概要を作成してください。
+
+        【検索結果】
+        {{steps.quick_search.output}}
+
+        【出力形式】
+        - 概要（3-5文）
+        - 主要ポイント（箇条書き5項目程度）
+        - 最新動向
+        - 参考情報源
+      output: summary
+
+  output:
+    format: markdown
+    max_length: 1000
+
+
+# =============================================================================
+# 共通設定
+# =============================================================================
+common:
+  error_handling:
+    on_tool_error:
+      retry: 2
+      fallback: web_search
+    on_agent_error:
+      retry: 1
+      fallback: notify_user
+
+  rate_limiting:
+    max_concurrent_tools: 5
+    delay_between_calls_ms: 100
+
+  output_settings:
+    language: ja
+    include_sources: true
+    include_timestamps: true
+    confidence_indicators: true

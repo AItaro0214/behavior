@@ -1,0 +1,362 @@
+{
+  "functions": [
+    {
+      "name": "search_company_info",
+      "description": "企業の基本情報、財務データ、ニュースを検索・取得する",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "company_name": {
+            "type": "string",
+            "description": "検索する企業名（正式名称または通称）"
+          },
+          "company_id": {
+            "type": "string",
+            "description": "企業の一意識別子（証券コード、法人番号など）"
+          },
+          "data_type": {
+            "type": "string",
+            "enum": ["basic_info", "financials", "news", "executives", "history", "all"],
+            "description": "取得するデータの種類",
+            "default": "all"
+          },
+          "fiscal_years": {
+            "type": "integer",
+            "description": "取得する財務データの年数",
+            "default": 5
+          },
+          "language": {
+            "type": "string",
+            "enum": ["ja", "en"],
+            "description": "出力言語",
+            "default": "ja"
+          }
+        },
+        "required": ["company_name"]
+      }
+    },
+    {
+      "name": "get_market_data",
+      "description": "業界・市場の統計データ、市場規模、成長率などを取得する",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "industry": {
+            "type": "string",
+            "description": "業界名またはセクター（例：自動車、SaaS、ヘルスケア）"
+          },
+          "industry_code": {
+            "type": "string",
+            "description": "業界コード（NAICS、SICなど）"
+          },
+          "metrics": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["market_size", "growth_rate", "market_share", "price_trends", "volume", "forecast"]
+            },
+            "description": "取得する指標のリスト"
+          },
+          "region": {
+            "type": "string",
+            "enum": ["global", "japan", "asia_pacific", "north_america", "europe", "china"],
+            "description": "対象地域",
+            "default": "japan"
+          },
+          "period": {
+            "type": "object",
+            "properties": {
+              "start_year": {"type": "integer"},
+              "end_year": {"type": "integer"}
+            },
+            "description": "データ取得期間"
+          }
+        },
+        "required": ["industry"]
+      }
+    },
+    {
+      "name": "find_competitors",
+      "description": "指定企業の競合企業リストを特定・取得する",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "company_name": {
+            "type": "string",
+            "description": "基準となる企業名"
+          },
+          "competition_type": {
+            "type": "string",
+            "enum": ["direct", "indirect", "potential", "all"],
+            "description": "競合のタイプ",
+            "default": "all"
+          },
+          "criteria": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["product", "geography", "customer_segment", "technology", "price_range"]
+            },
+            "description": "競合判定の基準"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "取得する競合数の上限",
+            "default": 10
+          },
+          "min_revenue": {
+            "type": "number",
+            "description": "最小売上高フィルター（百万円）"
+          }
+        },
+        "required": ["company_name"]
+      }
+    },
+    {
+      "name": "get_financial_statements",
+      "description": "企業の財務諸表（PL、BS、CF）を取得する",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "company_name": {
+            "type": "string",
+            "description": "企業名"
+          },
+          "company_id": {
+            "type": "string",
+            "description": "証券コードまたは法人番号"
+          },
+          "statement_type": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["income_statement", "balance_sheet", "cash_flow", "all"]
+            },
+            "description": "取得する財務諸表の種類"
+          },
+          "period_type": {
+            "type": "string",
+            "enum": ["annual", "quarterly"],
+            "description": "年次か四半期か",
+            "default": "annual"
+          },
+          "periods": {
+            "type": "integer",
+            "description": "取得する期間数",
+            "default": 5
+          },
+          "consolidated": {
+            "type": "boolean",
+            "description": "連結か単体か",
+            "default": true
+          }
+        },
+        "required": ["company_name"]
+      }
+    },
+    {
+      "name": "calculate_financial_ratios",
+      "description": "財務データから各種財務指標を計算する",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "financial_data": {
+            "type": "object",
+            "description": "財務データ（get_financial_statementsの結果）"
+          },
+          "ratio_categories": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["profitability", "efficiency", "liquidity", "leverage", "growth", "valuation"]
+            },
+            "description": "計算する指標カテゴリ"
+          },
+          "benchmark_industry": {
+            "type": "string",
+            "description": "比較対象の業界（業界平均との比較用）"
+          }
+        },
+        "required": ["financial_data"]
+      }
+    },
+    {
+      "name": "get_news_articles",
+      "description": "企業または業界に関するニュース記事を取得する",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "検索クエリ（企業名、業界名、キーワードなど）"
+          },
+          "news_type": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["press_release", "news_article", "analyst_report", "regulatory_filing"]
+            },
+            "description": "ニュースの種類"
+          },
+          "date_range": {
+            "type": "object",
+            "properties": {
+              "start_date": {"type": "string", "format": "date"},
+              "end_date": {"type": "string", "format": "date"}
+            },
+            "description": "期間指定"
+          },
+          "sentiment": {
+            "type": "string",
+            "enum": ["positive", "negative", "neutral", "all"],
+            "description": "センチメントフィルター",
+            "default": "all"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "取得件数",
+            "default": 20
+          }
+        },
+        "required": ["query"]
+      }
+    },
+    {
+      "name": "analyze_trends",
+      "description": "業界や市場のトレンドを分析する",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "topic": {
+            "type": "string",
+            "description": "分析対象のトピック（業界、技術、製品カテゴリなど）"
+          },
+          "trend_type": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["technology", "consumer", "regulatory", "competitive", "economic", "social"]
+            },
+            "description": "分析するトレンドの種類"
+          },
+          "time_horizon": {
+            "type": "string",
+            "enum": ["short_term", "medium_term", "long_term"],
+            "description": "分析の時間軸"
+          },
+          "data_sources": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["news", "patents", "academic", "social_media", "government"]
+            },
+            "description": "使用するデータソース"
+          }
+        },
+        "required": ["topic"]
+      }
+    },
+    {
+      "name": "generate_swot",
+      "description": "SWOT分析を生成する",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "company_name": {
+            "type": "string",
+            "description": "分析対象の企業名"
+          },
+          "context": {
+            "type": "object",
+            "properties": {
+              "company_data": {"type": "object"},
+              "industry_data": {"type": "object"},
+              "competitor_data": {"type": "object"}
+            },
+            "description": "分析に使用するコンテキストデータ"
+          },
+          "focus_areas": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "特に注目する領域"
+          },
+          "output_detail": {
+            "type": "string",
+            "enum": ["summary", "detailed"],
+            "description": "出力の詳細度",
+            "default": "detailed"
+          }
+        },
+        "required": ["company_name"]
+      }
+    },
+    {
+      "name": "compare_companies",
+      "description": "複数企業を比較分析する",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "companies": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "比較する企業名のリスト",
+            "minItems": 2,
+            "maxItems": 10
+          },
+          "comparison_metrics": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["revenue", "profit_margin", "growth_rate", "market_share", "employees", "valuation", "r_and_d"]
+            },
+            "description": "比較する指標"
+          },
+          "output_format": {
+            "type": "string",
+            "enum": ["table", "narrative", "both"],
+            "description": "出力形式",
+            "default": "both"
+          }
+        },
+        "required": ["companies"]
+      }
+    },
+    {
+      "name": "web_search",
+      "description": "Webから最新情報を検索する",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "検索クエリ"
+          },
+          "search_type": {
+            "type": "string",
+            "enum": ["general", "news", "academic", "business"],
+            "description": "検索タイプ",
+            "default": "business"
+          },
+          "language": {
+            "type": "string",
+            "enum": ["ja", "en"],
+            "description": "検索言語",
+            "default": "ja"
+          },
+          "recency": {
+            "type": "string",
+            "enum": ["day", "week", "month", "year", "any"],
+            "description": "情報の新しさ",
+            "default": "month"
+          },
+          "num_results": {
+            "type": "integer",
+            "description": "取得件数",
+            "default": 10
+          }
+        },
+        "required": ["query"]
+      }
+    }
+  ]
+}
